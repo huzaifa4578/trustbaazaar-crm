@@ -43,11 +43,29 @@ const { middleware } = await import("./middleware");
 beforeEach(() => {
   process.env.NEXT_PUBLIC_SUPABASE_URL = "https://test.supabase.co";
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-key";
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "unit-test-only");
+  vi.stubEnv("ENCRYPTION_KEY", "unit-test-only");
   mockUser = null;
   refreshedCookies = [];
 });
 
-afterEach(() => vi.clearAllMocks());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.clearAllMocks();
+});
+
+it("closes signup while preserving an invitation for existing users", async () => {
+  const res = await middleware(new NextRequest("https://app.test/signup?invite=abc&next=https://other.test"));
+  expect(res.headers.get("location")).toBe("https://app.test/login?invite=abc");
+});
+
+it("blocks private pages and APIs without server configuration", async () => {
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
+  const page = await middleware(new NextRequest("https://app.test/inbox"));
+  expect(page.headers.get("location")).toBe("https://app.test/login");
+  const api = await middleware(new NextRequest("https://app.test/api/account"));
+  expect(api.status).toBe(503);
+});
 
 const ROTATED = {
   name: "sb-test-auth-token",

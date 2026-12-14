@@ -2,6 +2,27 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
 export async function middleware(request: NextRequest) {
+  const { pathname, searchParams } = request.nextUrl
+  if (pathname === '/signup') {
+    const url = new URL('/login', request.url)
+    const invite = searchParams.get('invite')
+    if (invite) url.searchParams.set('invite', invite)
+    return NextResponse.redirect(url)
+  }
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+      !process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.ENCRYPTION_KEY) {
+    if (pathname === '/login' || pathname === '/icon') return NextResponse.next()
+    if (pathname.startsWith('/api/')) {
+      // Keep the webhook signature check active even during setup.
+      if (pathname === '/api/whatsapp/webhook' && request.method === 'POST' &&
+          !process.env.META_APP_SECRET) return NextResponse.next()
+      if (pathname === '/api/automations/cron' || pathname === '/api/flows/cron') {
+        return NextResponse.json({ error: 'Scheduler unavailable' }, { status: 503 })
+      }
+      return NextResponse.json({ error: 'Workspace unavailable' }, { status: 503 })
+    }
+    return NextResponse.redirect(new URL('/login', request.url))
+  }
   let supabaseResponse = NextResponse.next({ request })
 
   const supabase = createServerClient(

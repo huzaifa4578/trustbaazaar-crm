@@ -160,6 +160,31 @@ html[data-mode="light"] {
 /* ---- ACCENT: primary color ---- */
 
 :root,
+html[data-theme="trustbaazaar"] {
+  --primary: #073C86;
+  --primary-foreground: #fff;
+  --primary-hover: #052f69;
+  --primary-soft: rgb(7 60 134 / 0.09);
+  --primary-soft-2: rgb(7 60 134 / 0.16);
+  --ring: #073C86;
+  --chart-1: #073C86;
+  --chart-2: #D4A64A;
+  --sidebar-primary: #073C86;
+  --sidebar-primary-foreground: #fff;
+  --sidebar-ring: #D4A64A;
+}
+
+html[data-theme="trustbaazaar"][data-mode="dark"] {
+  --primary: #D4A64A;
+  --primary-foreground: #081a36;
+  --primary-hover: #e4ba69;
+  --primary-soft: rgb(212 166 74 / 0.12);
+  --primary-soft-2: rgb(212 166 74 / 0.2);
+  --ring: #D4A64A;
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+}
+
 html[data-theme="violet"] {
   --primary: oklch(0.526 0.247 293);
   --primary-foreground: oklch(0.985 0 0);

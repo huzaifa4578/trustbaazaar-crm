@@ -1,4 +1,10 @@
-# wacrm — open-source WhatsApp CRM
+# TrustBaazaar CRM
+
+Deploy this fork using the [Hostinger and Supabase runbook](docs/trustbaazaar-hostinger.md).
+This installation uses administrator-provisioned accounts. Public signup is
+closed in the application. The original upstream guide follows for reference.
+
+## wacrm — open-source WhatsApp CRM
 
 > Free, MIT-licensed, self-hosted CRM for WhatsApp® — shared inbox,
 > contacts, sales pipelines, broadcasts, and no-code automations on the

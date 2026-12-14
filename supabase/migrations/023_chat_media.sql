@@ -22,7 +22,7 @@
 --
 -- Path convention (same as flow-media post-020):
 --   chat-media/account-<account_id>/<timestamp>-<basename>.<ext>
--- The bucket is public so Meta can fetch the URL without auth; writes
+-- The bucket is private. Writes
 -- are scoped to account members via the path's first segment.
 --
 -- Size limit 16 MB — Meta's tightest universal cap (video). Documents
@@ -39,7 +39,7 @@ INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 VALUES (
   'chat-media',
   'chat-media',
-  TRUE,
+  FALSE,
   16777216, -- 16 MB (Meta video cap; documents/images/audio fit under this)
   ARRAY[
     -- Images
@@ -71,19 +71,17 @@ SET
   allowed_mime_types = EXCLUDED.allowed_mime_types;
 
 -- ============================================================
--- 2. Storage RLS — account-scoped writes, public reads
+-- 2. Storage RLS — account-scoped writes
 --
 -- Same predicate shape as migration 020's flow-media policies:
 -- writes are allowed when the path's first segment is
 -- `account-<account_id>` for an account the caller belongs to.
--- Reads are public (the bucket is public so Meta can fetch links).
+-- Media is served through the authenticated media proxy.
 --
 -- Drop-then-create (Postgres has no CREATE POLICY IF NOT EXISTS).
 -- ============================================================
 DROP POLICY IF EXISTS "Chat media is publicly readable" ON storage.objects;
-CREATE POLICY "Chat media is publicly readable"
-  ON storage.objects FOR SELECT
-  USING (bucket_id = 'chat-media');
+-- Keep private until account-scoped SELECT policies are installed by 043.
 
 DROP POLICY IF EXISTS "Members can upload chat media" ON storage.objects;
 CREATE POLICY "Members can upload chat media"
