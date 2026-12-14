@@ -13,6 +13,9 @@ export async function middleware(request: NextRequest) {
       !process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.ENCRYPTION_KEY) {
     if (pathname === '/login' || pathname === '/icon') return NextResponse.next()
     if (pathname.startsWith('/api/')) {
+      // Only the initial GET challenge can use a standalone setup token.
+      if (pathname === '/api/whatsapp/webhook' && request.method === 'GET' &&
+          process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN) return NextResponse.next()
       // Keep the webhook signature check active even during setup.
       if (pathname === '/api/whatsapp/webhook' && request.method === 'POST' &&
           !process.env.META_APP_SECRET) return NextResponse.next()

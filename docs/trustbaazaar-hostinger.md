@@ -38,6 +38,7 @@ Only the three public connection and site values and optional locale belong in b
 | SUPABASE_SERVICE_ROLE_KEY | Dedicated server secret or legacy service-role key |
 | ENCRYPTION_KEY | Original 64-hex-character local key. Preserve a secure backup before storing tokens. |
 | META_APP_SECRET | Meta app settings → Basic. Keep unset until issued. Inbound verification then stays closed. |
+| WHATSAPP_WEBHOOK_VERIFY_TOKEN | Optional server-only setup token for the GET challenge before a sender exists. Use 32 random bytes in lowercase hex. |
 | AUTOMATION_CRON_SECRET | Separate random scheduler secret from the local configuration |
 | NEXT_PUBLIC_APP_LOCALE | Optional, `en` |
 | ALLOWED_INVITE_HOSTS | Optional, `crm.trustbaazaar.in` |
@@ -87,6 +88,15 @@ Supabase identity first, then use the CRM Members invitation. Existing users sig
 in and accept the invitation. Promote a viewer to agent only when messaging is authorized.
 
 ## WhatsApp and verification
+
+For verification before linking a sender, set the same setup token in the Web App
+environment and Meta's Verify token field. Rebuild and restart the Web App.
+In **Settings → WhatsApp → API Credentials → Webhook Verify Token**, paste the
+same token on first save. Once any sender exists, only encrypted account tokens
+are accepted. Remove the setup variable from local and host environments after
+saving, then restart so it cannot reactivate if the configuration is reset.
+The saved field is masked. Keep a secure copy. A successful GET does not enable
+incoming messages or bypass the app-secret signature requirement.
 
 1. In [Meta Apps](https://developers.facebook.com/apps/) choose a business app with the
    WhatsApp use case and the owner's portfolio and WABA. Choose the test sender

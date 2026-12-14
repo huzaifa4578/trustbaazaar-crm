@@ -178,10 +178,12 @@ export async function GET(request: Request) {
       )
     }
 
-    // Fetch all whatsapp configs to check verify tokens
-    const { data: configs, error: configError } = await supabaseAdmin()
-      .from('whatsapp_config')
-      .select('id, verify_token')
+    // Meta can verify the callback before a sender is linked. When the
+    // database is configured, an existing sender always takes precedence.
+    const hasDatabase = process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
+    const { data: configs, error: configError } = hasDatabase
+      ? await supabaseAdmin().from('whatsapp_config').select('id, verify_token')
+      : { data: [], error: null }
 
     if (configError || !configs) {
       console.error('Error fetching configs for verification:', configError)
@@ -189,6 +191,17 @@ export async function GET(request: Request) {
         { error: 'Verification failed' },
         { status: 403 }
       )
+    }
+
+    if (configs.length === 0) {
+      const setup = process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN
+      if (setup && /^[a-f0-9]{64}$/.test(setup) && verifyTokenMatches(setup, verifyToken)) {
+        return new Response(challenge, {
+          status: 200,
+          headers: { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' },
+        })
+      }
+      return NextResponse.json({ error: 'Verification token mismatch' }, { status: 403 })
     }
 
     // Check if any config's verify_token matches. Also collect the

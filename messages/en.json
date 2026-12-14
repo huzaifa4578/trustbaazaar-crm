@@ -1933,7 +1933,7 @@
       "tokenHidden": "Token is hidden for security. Re-enter it to update configuration.",
       "webhookVerifyToken": "Webhook Verify Token",
       "webhookVerifyTokenPlaceholder": "Create a custom verify token",
-      "webhookVerifyTokenHint": "A custom string you create. Must match the token you set in Meta webhook settings.",
+      "webhookVerifyTokenHint": "Paste the same token you use in Meta. If you verified the callback before linking a sender, enter that setup token here before saving.",
       "webhookVerifyTokenSaved": "Saved. Leave as is to keep it, or enter a new value to rotate.",
       "twoStepPin": "Two-step verification PIN",
       "optional": "(optional)",

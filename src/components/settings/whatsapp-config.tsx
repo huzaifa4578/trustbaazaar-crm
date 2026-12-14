@@ -803,8 +803,11 @@ export function WhatsAppConfig() {
             </div>
 
             <div className="space-y-2">
-              <Label className="text-muted-foreground">{t('webhookVerifyToken')}</Label>
+              <Label htmlFor="webhook-verify-token" className="text-muted-foreground">{t('webhookVerifyToken')}</Label>
               <Input
+                id="webhook-verify-token"
+                type="password"
+                autoComplete="new-password"
                 placeholder={t('webhookVerifyTokenPlaceholder')}
                 value={verifyToken}
                 onChange={(e) => {
