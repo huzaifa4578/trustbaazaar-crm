@@ -12,7 +12,7 @@ export async function GET() {
     const {ctx,admin}=await requireOrderViewerManager();
     const limit=checkRateLimit("order-viewers:list:"+ctx.userId,RATE_LIMITS.adminAction);
     if(!limit.success)return rateLimitResponse(limit);
-    const viewers: {userId:string;name:string;email:string;active:boolean;isolated:boolean}[]=[];
+    const viewers: {userId:string;name:string;email:string;active:boolean;isolated:boolean;chatEnabled:boolean}[]=[];
     // Filter server-side; never return another workspace's identities.
     // If a large Auth project exceeds the scan budget, fail closed.
     for(let page=1;page<=20;page++) {
@@ -23,7 +23,7 @@ export async function GET() {
         if(grant?.accountId!==ctx.accountId)continue;
         const isolated=await isOrderViewerIsolated(admin,user.id,ctx.accountId);
         viewers.push({userId:user.id,name:typeof user.user_metadata.full_name==="string"?user.user_metadata.full_name:"Member",
-          email:user.email??"",active:grant.active&&isolated,isolated});
+          email:user.email??"",active:grant.active&&isolated,isolated,chatEnabled:grant.chatEnabled});
       }
       if(data.users.length<100)return json({viewers});
     }
@@ -101,13 +101,16 @@ export async function PATCH(request:Request) {
     const limit=checkRateLimit("order-viewers:access:"+ctx.userId,RATE_LIMITS.adminAction);
     if(!limit.success)return rateLimitResponse(limit);
     const body=await request.json().catch(()=>null);
-    if(typeof body?.userId!=="string"||typeof body?.active!=="boolean"||body.userId===ctx.userId)return json({error:"Invalid member access."},400);
+    if(typeof body?.userId!=="string"||(typeof body?.active!=="boolean"&&typeof body?.chatEnabled!=="boolean")||body.userId===ctx.userId)return json({error:"Invalid member access."},400);
     const {data,error}=await admin.auth.admin.getUserById(body.userId);
-    if(error||orderOnlyGrant(data.user?.app_metadata)?.accountId!==ctx.accountId)return json({error:"Member not found."},404);
-    if(body.active&&!await isOrderViewerIsolated(admin,body.userId,ctx.accountId))return json({error:"Member is not isolated from the main CRM; access cannot be enabled."},409);
-    if(body.active && (await hasLegacyFlowMedia(admin,body.userId)||await hasOtherAccountNotifications(admin,body.userId)))
+    const grant=orderOnlyGrant(data.user?.app_metadata);
+    if(error||!grant||grant.accountId!==ctx.accountId)return json({error:"Member not found."},404);
+    const active=typeof body.active==="boolean"?body.active:grant.active;
+    const chatEnabled=typeof body.chatEnabled==="boolean"?body.chatEnabled:grant.chatEnabled;
+    if(active&&!await isOrderViewerIsolated(admin,body.userId,ctx.accountId))return json({error:"Member is not isolated from the main CRM; access cannot be enabled."},409);
+    if(active && (await hasLegacyFlowMedia(admin,body.userId)||await hasOtherAccountNotifications(admin,body.userId)))
       return json({error:"Residual account data could not be ruled out. Use a new order-only login."},409);
-    const update=await admin.auth.admin.updateUserById(body.userId,{app_metadata:{[ORDER_ONLY_KEY]:{accountId:ctx.accountId,active:body.active}}});
+    const update=await admin.auth.admin.updateUserById(body.userId,{app_metadata:{[ORDER_ONLY_KEY]:{accountId:ctx.accountId,active,chatEnabled}}});
     if(update.error)return json({error:"Access update failed."},502);
     return json({ok:true});
   }catch(error){return toErrorResponse(error);}

@@ -69,6 +69,7 @@ export default async function WebsiteOrdersPage({searchParams}:{searchParams:Pro
           <div className="mt-4 flex flex-wrap gap-2">
             {order.conversationId ? <Link className={button} href={"/inbox?c="+encodeURIComponent(order.conversationId)}>Open CRM chat</Link> :
               <Link className={button} href="/contacts">{order.contactExists?"Find contact in CRM":"Open CRM contacts"}</Link>}
+            {access.canOpenAdmin && <Link prefetch={false} className={button} href={"/order-viewer?preview=1&order="+order.id}>Order details & customer chat</Link>}
             {access.canOpenAdmin && adminUrl && <a className={button} href={adminUrl} target="_blank" rel="noopener noreferrer">Open WooCommerce order</a>}
           </div>
         </article>;
@@ -80,4 +81,5 @@ export default async function WebsiteOrdersPage({searchParams}:{searchParams:Pro
     </nav>
   </section>;
 }
+
 

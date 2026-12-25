@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { OrderChat } from "./order-chat";
 import { OrderViewerAccountActions } from "./account-actions";
 import { loadOrderOnlyPage,loadOrderOnlyDetail } from "@/lib/website-orders/server";
 import { orderStatuses, parseOrderFilter, parseOrderPage, parseOrderId,orderContactLinks, type OrderDetail } from "@/lib/website-orders/model";
@@ -15,6 +16,7 @@ function date(value:string){const d=new Date(value);return Number.isNaN(d.valueO
 function PreviewNotice(){return <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm"><strong>Admin preview</strong> · Same order view as an order-only member. Your owner session remains unchanged.</div>;}
 function OrderDetails({order,back,preview}:{order:OrderDetail;back:string;preview:boolean}){
   const links=orderContactLinks(order.phone,order.whatsappConsent);
+  const summary=["Order #"+order.number,"Status: "+(labels[order.status]||order.status),...order.items.slice(0,15).map(i=>i.name+" × "+i.quantity+(i.options.length?" ("+i.options.join(", ")+")":"")),"Total: "+money(order.total,order.currency),order.paid?"Payment: Paid":order.cod?"Payment: Cash on delivery":"Payment: Pending",order.tracking?(order.courier||"Tracking")+": "+order.tracking:""].filter(Boolean).join("\n");
   const a=order.address;
   const address=[a.address_1,a.address_2,[a.city,a.state,a.postcode].filter(Boolean).join(", "),a.country].filter(Boolean);
   return <div className="space-y-5">
@@ -33,9 +35,9 @@ function OrderDetails({order,back,preview}:{order:OrderDetail;back:string;previe
         <p className="text-sm text-muted-foreground">{order.phone||"No valid contact number recorded"}</p>
         <div className="flex flex-wrap gap-2">
           {links.call&&<a className={primary} href={links.call}>Call customer</a>}
-          {links.whatsapp&&<a className={action} href={links.whatsapp} target="_blank" rel="noopener noreferrer">Open WhatsApp</a>}
+          <a className={action} href="#customer-chat">Chat with customer</a>
         </div>
-        <p className="text-xs text-muted-foreground">{order.whatsappConsent?"WhatsApp consent recorded. Open WhatsApp on your device to contact the customer about this order.":"WhatsApp consent is not recorded. Use an authorized order-support contact method."}</p>
+        <p className="text-xs text-muted-foreground">{order.whatsappConsent?"WhatsApp consent recorded. Use the shared customer chat below.":"WhatsApp consent is not recorded. You can still respond to customer-initiated messages in the shared chat."}</p>
       </section>
       <section className="rounded-xl border border-border bg-card p-5 space-y-3">
         <h3 className="font-semibold">Payment & shipping</h3>
@@ -59,7 +61,8 @@ function OrderDetails({order,back,preview}:{order:OrderDetail;back:string;previe
       </ul>}
       {order.itemCount>order.items.length&&<p className="text-xs text-muted-foreground">Showing the first {order.items.length} line items.</p>}
     </section>
-    <p className="text-xs text-muted-foreground">Orders and payment settings cannot be edited from this portal. Contact actions are manual; no messages are sent automatically.</p>
+    <div id="customer-chat"><OrderChat key={order.id} orderId={order.id} customer={order.name} summary={summary} preview={preview}/></div>
+    <p className="text-xs text-muted-foreground">Orders and payment settings cannot be edited. Chat messages are sent manually and saved in the admin inbox.</p>
   </div>;
 }
 export default async function OrderViewerPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}) {

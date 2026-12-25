@@ -90,6 +90,8 @@ export interface SendMessageParams {
   interactivePayload?: InteractiveMessagePayload | null;
   replyToMessageId?: string | null;
   senderId?: string | null;
+  /** Optional strict digits-only recipient verified from a website order. */
+  exactOrderPhone?: string;
 }
 
 export interface SendMessageResult {
@@ -200,6 +202,7 @@ export async function sendMessageToConversation(
     templateName,
     templateLanguage,
     senderId,
+    exactOrderPhone,
     templateParams,
     templateMessageParams,
     interactivePayload,
@@ -257,6 +260,9 @@ export async function sendMessageToConversation(
   const sendTarget = resolvedTarget.target;
   const hasValidPhone = resolvedTarget.isPhone;
   const sanitizedPhone = hasValidPhone ? sendTarget : '';
+  if (exactOrderPhone && (!hasValidPhone || sendTarget !== exactOrderPhone || contact?.account_id !== accountId)) {
+    throw new SendMessageError("bad_request", "Order customer does not match the conversation.", 409);
+  }
 
   // WhatsApp config, account-scoped.
   const { data: config, error: configError } = await db
@@ -265,7 +271,7 @@ export async function sendMessageToConversation(
     .eq('account_id', accountId)
     .single();
 
-  if (configError || !config) {
+  if (configError || !config || (exactOrderPhone && config.status !== "connected")) {
     throw new SendMessageError(
       'whatsapp_not_configured',
       'WhatsApp not configured. Please set up your WhatsApp integration first.',
@@ -419,7 +425,7 @@ export async function sendMessageToConversation(
   try {
     // Variants only make sense for a phone number — a BSUID is opaque
     // and has exactly one correct form, so it gets a single attempt.
-    const variants = hasValidPhone ? phoneVariants(sanitizedPhone) : [sendTarget];
+    const variants = hasValidPhone && !exactOrderPhone ? phoneVariants(sanitizedPhone) : [sendTarget];
     let lastError: unknown = null;
 
     for (const variant of variants) {
@@ -553,3 +559,4 @@ export async function sendMessageToConversation(
 
   return { messageId: messageRecord.id, whatsappMessageId: waMessageId };
 }
+

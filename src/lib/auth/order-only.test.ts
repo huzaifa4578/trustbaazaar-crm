@@ -12,15 +12,21 @@ describe("isolated order viewer policy",()=>{
   it("never interprets a general CRM role or a department as an order-only grant",()=>{
     expect(orderOnlyGrant({role:"viewer",department:"orders"})).toBeNull();
     expect(orderOnlyGrant({tbcrm_team_access:{websiteOrders:true}})).toBeNull();
-    expect(orderOnlyGrant(meta)).toEqual({accountId:"workspace",active:true});
+    expect(orderOnlyGrant(meta)).toEqual({accountId:"workspace",active:true,chatEnabled:false});
   });
-  it("limits tagged sessions to GET/HEAD on one portal, blocking other APIs and mutations",()=>{
+  it("allows only the portal and dedicated order chat API",()=>{
     expect(orderOnlyRoute("/order-viewer","GET")).toBe("allow");
     expect(orderOnlyRoute("/order-viewer","HEAD")).toBe("allow");
     expect(orderOnlyRoute("/order-viewer","POST")).toBe("deny");
+    expect(orderOnlyRoute("/api/order-chat","GET")).toBe("allow");
+    expect(orderOnlyRoute("/api/order-chat","POST")).toBe("allow");
+    expect(orderOnlyRoute("/api/order-chat","DELETE")).toBe("deny");
+    expect(orderOnlyRoute("/api/order-chat/other","GET")).toBe("deny");
+    expect(orderOnlyGrant({tbcrm_order_only:{accountId:"workspace",active:true,chatEnabled:true}})?.chatEnabled).toBe(true);
     for(const path of ["/dashboard","/inbox","/contacts","/settings","/website-orders","/join/token","/broadcasts","/automations","/agents","/flows"])
       expect(orderOnlyRoute(path,"GET")).toBe("redirect");
     for(const path of ["/api/account/members","/api/whatsapp/send","/api/media/chat-media/file"])
       expect(orderOnlyRoute(path,"GET")).toBe("deny");
   });
 });
+
