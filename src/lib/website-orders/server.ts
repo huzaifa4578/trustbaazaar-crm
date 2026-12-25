@@ -1,0 +1,51 @@
+import { createClient } from "@/lib/supabase/server";
+import { decodeOrderPage, type OrderFilter } from "./model";
+
+export async function websiteOrderAccess() {
+  const supabase = await createClient();
+  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  const ownerEmail = process.env.TBCRM_WOO_OWNER_EMAIL?.trim().toLowerCase();
+  if (userError || !user || !ownerEmail || !user.email_confirmed_at ||
+      user.email?.toLowerCase() !== ownerEmail) return null;
+  const { data: profile, error: profileError } = await supabase.from("profiles")
+    .select("account_id,account_role").eq("user_id",user.id).maybeSingle();
+  if (profileError || !profile?.account_id || profile.account_role !== "owner") return null;
+  const { data: account, error: accountError } = await supabase.from("accounts")
+    .select("id,owner_user_id").eq("id",profile.account_id).maybeSingle();
+  if (accountError || !account || account.owner_user_id !== user.id) return null;
+  return { supabase, accountId: account.id as string };
+}
+
+export async function loadWebsiteOrders(access: NonNullable<Awaited<ReturnType<typeof websiteOrderAccess>>>, filter: OrderFilter, page: number) {
+  const token = process.env.TBCRM_WOO_FOLLOWUP_TOKEN ?? "";
+  if (!/^[a-f0-9]{64}$/.test(token)) throw new Error("Connection unavailable");
+  const url = new URL("https://trustbaazaar.in/wp-json/tbcrm-followup/v1/orders");
+  url.searchParams.set("status",filter);
+  url.searchParams.set("page",String(page));
+  const response = await fetch(url, { headers: { "X-TBCRM-Order-Key":token, "Accept":"application/json" },
+    cache:"no-store", redirect:"error", signal:AbortSignal.timeout(12000) });
+  if (!response.ok) throw new Error("Connection unavailable");
+  const result = decodeOrderPage(await response.json());
+  // Exact canonical phone match, account-scoped. Never guess a recipient.
+  const phones = [...new Set(result.orders.flatMap(o => o.phone ? [o.phone.slice(1)] : []))];
+  const byPhone = new Map<string,string>();
+  const byContact = new Map<string,string>();
+  if (phones.length) {
+    const {data: contacts, error: contactError} = await access.supabase.from("contacts").select("id,phone_normalized")
+      .eq("account_id",access.accountId).in("phone_normalized",phones);
+    if (contactError) throw new Error("Contact lookup unavailable");
+    for (const c of contacts ?? []) if (c.phone_normalized && c.id) byPhone.set(c.phone_normalized,c.id);
+    if (byPhone.size) {
+      const {data: threads, error: threadError} = await access.supabase.from("conversations").select("id,contact_id")
+        .eq("account_id",access.accountId).in("contact_id",[...byPhone.values()])
+        .order("last_message_at",{ascending:false,nullsFirst:false}).limit(100);
+      if (threadError) throw new Error("Inbox lookup unavailable");
+      for (const c of threads ?? []) if (c.contact_id && !byContact.has(c.contact_id)) byContact.set(c.contact_id,c.id);
+    }
+  }
+  return { ...result, orders: result.orders.map(o => {
+    const contactId = byPhone.get(o.phone.slice(1));
+    return {...o, conversationId:contactId ? byContact.get(contactId) ?? null : null,
+      contactExists:!!contactId};
+  })};
+}

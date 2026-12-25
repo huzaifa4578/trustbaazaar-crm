@@ -25,6 +25,7 @@ const pageTitles: Record<string, string> = {
   "/notifications": "notifications",
   "/contacts": "contacts",
   "/pipelines": "pipelines",
+  "/website-orders": "websiteOrders",
   "/broadcasts": "broadcasts",
   "/automations": "automations",
   "/settings": "settings",
@@ -70,7 +71,7 @@ export function Header({ onOpenSidebar }: HeaderProps) {
           <Menu className="h-5 w-5" />
         </button>
         <h1 className="truncate text-base font-semibold text-foreground sm:text-lg">
-          {t(titleKey as string)}
+          {titleKey === "websiteOrders" ? "Website Orders" : t(titleKey as string)}
         </h1>
       </div>
 
