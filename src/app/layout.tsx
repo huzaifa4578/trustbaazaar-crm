@@ -33,12 +33,15 @@ const metadata: Metadata = {
     default: "TrustBaazaar CRM",
     template: "%s — TrustBaazaar CRM",
   },
+  manifest: "/crm-install.webmanifest",
+  appleWebApp: { capable: true, title: "Trustbaazaar CRM", statusBarStyle: "default" },
   robots: {
     index: false,
     follow: false,
   },
   icons: {
     icon: [{ url: "/icon" }],
+    apple: [{ url: "/crm-pwa/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
   formatDetection: {
     email: false,

@@ -3,6 +3,11 @@ import { NextResponse, type NextRequest } from 'next/server'
 
 export async function middleware(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl
+  // Public, non-sensitive PWA assets only. Never bypass auth for an app or API route.
+  if ((request.method === 'GET' || request.method === 'HEAD') &&
+      (pathname === '/crm-install.webmanifest' || pathname === '/crm-sw.js')) {
+    return NextResponse.next()
+  }
   if (pathname === '/signup') {
     const url = new URL('/login', request.url)
     const invite = searchParams.get('invite')
