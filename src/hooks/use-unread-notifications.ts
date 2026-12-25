@@ -13,7 +13,7 @@ import type { Notification } from "@/types";
  * Count of unread notifications for the current user. Used by the
  * sidebar to surface a badge on the Notifications nav entry.
  */
-export function useUnreadNotifications(): number {
+export function useUnreadNotifications(instance="sidebar"): number {
   const { accountId } = useAuth();
   const [count, setCount] = useState(0);
 
@@ -37,7 +37,7 @@ export function useUnreadNotifications(): number {
     void loadCount();
 
     const channel = supabase
-      .channel(`notifications-unread-count:${accountId}`)
+      .channel(`notifications-unread-count:${accountId}:${instance}`)
       .on(
         "postgres_changes",
         {
@@ -68,7 +68,7 @@ export function useUnreadNotifications(): number {
       cancelled = true;
       supabase.removeChannel(channel);
     };
-  }, [accountId]);
+  }, [accountId, instance]);
 
   return accountId ? count : 0;
 }

@@ -25,3 +25,44 @@ self.addEventListener("fetch", (event) => {
     headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
   })));
 });
+
+// Push data is encrypted in transit; lock-screen copy contains no PII.
+function safeNotificationHref(value) {
+  const allowed = ["/notifications", "/inbox", "/website-orders?journey=1", "/order-viewer", "/order-viewer?assigned=1"];
+  if (typeof value !== "string") return "/notifications";
+  if (allowed.includes(value)) return value;
+  if (/^\/inbox\?c=[a-f0-9-]{36}$/i.test(value)) return value;
+  return "/notifications";
+}
+self.addEventListener("push", event => {
+  event.waitUntil((async () => {
+    let data = {};
+    try { data = event.data ? event.data.json() : {}; } catch { /* Show generic alert. */ }
+    await self.registration.showNotification("Trustbaazaar CRM", {
+      body: typeof data.body === "string" ? data.body.slice(0, 180) : "Open CRM to view your latest updates.",
+      icon: "/crm-pwa/icon-192.png",
+      badge: "/crm-pwa/icon-192.png",
+      tag: data.tag === "tbcrm-test" ? "tbcrm-test" : "tbcrm-activity",
+      data: { href: safeNotificationHref(data.href) },
+    });
+    if (self.navigator && self.navigator.setAppBadge) {
+      try { await self.navigator.setAppBadge(Number.isInteger(data.count) ? Math.max(1, Math.min(99, data.count)) : 1); } catch { /* not supported */ }
+    }
+  })());
+});
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  const href = safeNotificationHref(event.notification.data && event.notification.data.href);
+  event.waitUntil((async () => {
+    if (self.navigator && self.navigator.clearAppBadge) {
+      try { await self.navigator.clearAppBadge(); } catch { /* not supported */ }
+    }
+    const target = new URL(href, self.location.origin).href;
+    const clients = await self.clients.matchAll({type:"window", includeUncontrolled:true});
+    const existing = clients.find(client => client.url === target);
+    if (existing) { await existing.focus(); return; }
+    const app = clients.find(client => new URL(client.url).origin === self.location.origin);
+    if (app && app.navigate) { await app.navigate(target); await app.focus(); return; }
+    await self.clients.openWindow(target);
+  })());
+});

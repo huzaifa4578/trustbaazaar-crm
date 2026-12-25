@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import {DeviceNotifications,RecentCrmActivity} from "@/components/notifications/device-notifications";
 import { AssignedChats } from "./assigned-chats";
 import { OrderChat } from "./order-chat";
 import { OrderViewerAccountActions } from "./account-actions";
@@ -89,6 +90,7 @@ export default async function OrderViewerPage({searchParams}:{searchParams:Promi
       {preview?<Link className={action} href="/settings?tab=members">Back to team settings</Link>:<OrderViewerAccountActions/>}
     </div></header>
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 md:px-8">
+      {!preview&&(list||details)&&<details className="rounded-xl border border-border bg-card p-3"><summary className="cursor-pointer font-semibold text-sm">🔔 Device notifications</summary><div className="mt-3 space-y-3"><DeviceNotifications compact/><RecentCrmActivity/></div></details>}
       {assigned?<AssignedChats/>:details?<OrderDetails order={details.detail} back={back} preview={preview}/>:
       !list?<section className="rounded-xl border border-border bg-card p-6">
         <h2 className="text-lg font-semibold">{failed?"Order details temporarily unavailable":"Order access unavailable"}</h2>

@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import {unregisterDevicePush} from "@/lib/notifications/device-client";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +13,7 @@ export function OrderViewerAccountActions() {
     if(busy)return;
     setBusy(true);
     try{
+      await unregisterDevicePush();
       const {error}=await createClient().auth.signOut({scope:"local"});
       if(error){setMessage("Unable to sign out. Please retry.");return;}
       window.location.replace("/login");
