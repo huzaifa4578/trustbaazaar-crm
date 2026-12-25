@@ -22,7 +22,7 @@ function timestamp(value:string) {
 export default async function WebsiteOrdersPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}) {
   const access = await websiteOrderAccess();
   if (!access) return <section className="mx-auto max-w-3xl rounded-xl border border-border bg-card p-6">
-    <h2 className="text-xl font-semibold">Website Orders</h2><p className="mt-2 text-sm text-muted-foreground">This private connection is not configured for your signed-in owner account.</p>
+    <h2 className="text-xl font-semibold">Website Orders</h2><p className="mt-2 text-sm text-muted-foreground">You do not have Website Orders access. Ask your account administrator to grant it.</p>
   </section>;
   const params = await searchParams;
   const status = parseOrderFilter(params.status);
@@ -69,7 +69,7 @@ export default async function WebsiteOrdersPage({searchParams}:{searchParams:Pro
           <div className="mt-4 flex flex-wrap gap-2">
             {order.conversationId ? <Link className={button} href={"/inbox?c="+encodeURIComponent(order.conversationId)}>Open CRM chat</Link> :
               <Link className={button} href="/contacts">{order.contactExists?"Find contact in CRM":"Open CRM contacts"}</Link>}
-            {adminUrl && <a className={button} href={adminUrl} target="_blank" rel="noopener noreferrer">Open WooCommerce order</a>}
+            {access.canOpenAdmin && adminUrl && <a className={button} href={adminUrl} target="_blank" rel="noopener noreferrer">Open WooCommerce order</a>}
           </div>
         </article>;
       })}
@@ -80,3 +80,4 @@ export default async function WebsiteOrdersPage({searchParams}:{searchParams:Pro
     </nav>
   </section>;
 }
+
