@@ -1,19 +1,35 @@
 import { createClient } from "@/lib/supabase/server";
+import { accessForAccount } from "@/lib/auth/team-access";
+import { latestMembership, teamAdminClient } from "@/lib/auth/team-access-server";
 import { decodeOrderPage, type OrderFilter } from "./model";
 
 export async function websiteOrderAccess() {
   const supabase = await createClient();
   const { data: { user }, error: userError } = await supabase.auth.getUser();
   const ownerEmail = process.env.TBCRM_WOO_OWNER_EMAIL?.trim().toLowerCase();
-  if (userError || !user || !ownerEmail || !user.email_confirmed_at ||
-      user.email?.toLowerCase() !== ownerEmail) return null;
+  if (userError || !user || !ownerEmail || !user.email_confirmed_at) return null;
   const { data: profile, error: profileError } = await supabase.from("profiles")
     .select("account_id,account_role").eq("user_id",user.id).maybeSingle();
-  if (profileError || !profile?.account_id || profile.account_role !== "owner") return null;
+  if (profileError || !profile?.account_id) return null;
   const { data: account, error: accountError } = await supabase.from("accounts")
     .select("id,owner_user_id").eq("id",profile.account_id).maybeSingle();
-  if (accountError || !account || account.owner_user_id !== user.id) return null;
-  return { supabase, accountId: account.id as string };
+  if (accountError || !account?.owner_user_id) return null;
+  const role=profile.account_role;
+  if (role==="owner") {
+    if (account.owner_user_id!==user.id || user.email?.toLowerCase()!==ownerEmail) return null;
+  } else {
+    try {
+      const admin=teamAdminClient();
+      const {data,error}=await admin.auth.admin.getUserById(account.owner_user_id);
+      if(error||!data.user?.email_confirmed_at||data.user.email?.toLowerCase()!==ownerEmail)return null;
+      if(role!=="admin") {
+        if(role!=="agent"&&role!=="viewer")return null;
+        const membership=await latestMembership(admin,account.id,user.id);
+        if(!membership||!accessForAccount(user.app_metadata,account.id,membership).websiteOrders)return null;
+      }
+    } catch {return null;}
+  }
+  return { supabase, accountId: account.id as string, canOpenAdmin: role==="owner"||role==="admin" };
 }
 
 export async function loadWebsiteOrders(access: NonNullable<Awaited<ReturnType<typeof websiteOrderAccess>>>, filter: OrderFilter, page: number) {
@@ -49,3 +65,4 @@ export async function loadWebsiteOrders(access: NonNullable<Awaited<ReturnType<t
       contactExists:!!contactId};
   })};
 }
+
