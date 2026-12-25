@@ -1,3 +1,4 @@
+import { journeyRequest } from "@/lib/website-journey/server";
 import { createClient } from "@/lib/supabase/server";
 import { accessForAccount } from "@/lib/auth/team-access";
 import { hasOrderOnlyTag } from "@/lib/auth/order-only";
@@ -70,7 +71,17 @@ export async function loadOrderOnlyDetail(id:number,previewRequested=false) {
   const response=await fetch(url,{headers:{"X-TBCRM-Order-Key":token,"Accept":"application/json"},
     cache:"no-store",redirect:"error",signal:AbortSignal.timeout(12000)});
   if(!response.ok)throw new Error("Order details unavailable");
-  return {detail:decodeOrderDetail(await response.json(),id),adminPreview:access==="preview"};
+  const detail=decodeOrderDetail(await response.json(),id);
+  // Website recipient routing is authoritative. On any missing/ambiguous
+  // classification, show fulfillment details but disable contact actions.
+  try{
+    const route=await journeyRequest("/recipient/"+id);
+    if((route.route==="customer"||route.route==="reseller")&&typeof route.phone==="string"&&/^\+[1-9]\d{7,14}$/.test(route.phone)){
+      return {detail:{...detail,phone:route.phone,name:typeof route.name==="string"?route.name.slice(0,190):detail.name,
+        whatsappConsent:route.consent===true,contactRoute:route.route as "customer"|"reseller",customerName:typeof route.customerName==="string"?route.customerName.slice(0,190):""},adminPreview:access==="preview"};
+    }
+  }catch{}
+  return {detail:{...detail,phone:"",whatsappConsent:false,contactRoute:"blocked" as const},adminPreview:access==="preview"};
 }
 
 export async function loadWebsiteOrders(access: NonNullable<Awaited<ReturnType<typeof websiteOrderAccess>>>, filter: OrderFilter, page:number) {

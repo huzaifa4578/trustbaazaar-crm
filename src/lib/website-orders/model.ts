@@ -83,6 +83,7 @@ export function toOrderOnlyPage(result: OrderPage) {
 const addressKeys = ["first_name","last_name","address_1","address_2","city","state","postcode","country"] as const;
 export type OrderAddress = Record<(typeof addressKeys)[number],string>;
 export type OrderDetail = Pick<WebsiteOrder,"id"|"number"|"status"|"createdAt"|"name"|"phone"|"total"|"currency"|"paid"|"cod"|"whatsappConsent"|"courier"|"tracking"> & {
+  contactRoute?:"customer"|"reseller"|"blocked"; customerName?:string;
   paymentMethod:string; shippingTotal:string; address:OrderAddress;
   items:{name:string;quantity:number;total:string;options:string[]}[]; itemCount:number;
 };

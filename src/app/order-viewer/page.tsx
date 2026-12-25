@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AssignedChats } from "./assigned-chats";
 import { OrderChat } from "./order-chat";
 import { OrderViewerAccountActions } from "./account-actions";
 import { loadOrderOnlyPage,loadOrderOnlyDetail } from "@/lib/website-orders/server";
@@ -30,7 +31,9 @@ function OrderDetails({order,back,preview}:{order:OrderDetail;back:string;previe
     </section>
     <div className="grid gap-4 md:grid-cols-2">
       <section className="rounded-xl border border-border bg-card p-5 space-y-3">
-        <h3 className="font-semibold">Customer & contact</h3>
+        <h3 className="font-semibold">{order.contactRoute==="reseller"?"Reseller contact · customer protected":"Customer & contact"}</h3>
+        {order.contactRoute==="reseller"&&<p className="text-xs text-muted-foreground">Delivery customer: {order.customerName||"Reseller customer"} · messages go to the reseller only.</p>}
+        {order.contactRoute==="blocked"&&<p className="text-xs text-muted-foreground">Recipient not verified. Contact actions disabled.</p>}
         <p className="font-medium">{order.name||"Customer"}</p>
         <p className="text-sm text-muted-foreground">{order.phone||"No valid contact number recorded"}</p>
         <div className="flex flex-wrap gap-2">
@@ -67,6 +70,7 @@ function OrderDetails({order,back,preview}:{order:OrderDetail;back:string;previe
 }
 export default async function OrderViewerPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}) {
   const params=await searchParams;
+  const assigned=params.assigned==="1"&&params.preview!=="1";
   const status=parseOrderFilter(params.status),page=parseOrderPage(params.page);
   const id=parseOrderId(params.order),previewRequested=params.preview==="1";
   let list:Awaited<ReturnType<typeof loadOrderOnlyPage>>=null;
@@ -81,10 +85,11 @@ export default async function OrderViewerPage({searchParams}:{searchParams:Promi
   return <div className="min-h-screen bg-background text-foreground">
     <header className="border-b border-border bg-card"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4 md:px-8">
       <div><p className="text-sm font-semibold text-primary">Trustbaazaar</p><h1 className="text-xl font-bold">Website Orders</h1><p className="text-xs text-muted-foreground">Order details & customer follow-up</p></div>
+      {!preview&&<div className="flex gap-2"><Link prefetch={false} className={action} href="/order-viewer">Orders</Link><Link prefetch={false} className={action} href="/order-viewer?assigned=1">Assigned chats</Link></div>}
       {preview?<Link className={action} href="/settings?tab=members">Back to team settings</Link>:<OrderViewerAccountActions/>}
     </div></header>
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 md:px-8">
-      {details?<OrderDetails order={details.detail} back={back} preview={preview}/>:
+      {assigned?<AssignedChats/>:details?<OrderDetails order={details.detail} back={back} preview={preview}/>:
       !list?<section className="rounded-xl border border-border bg-card p-6">
         <h2 className="text-lg font-semibold">{failed?"Order details temporarily unavailable":"Order access unavailable"}</h2>
         <p className="mt-2 text-sm text-muted-foreground">{failed?"Please try again or go back to the orders list.":"Your account does not have active order-only access. Contact your administrator."}</p>

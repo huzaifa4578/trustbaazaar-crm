@@ -1,4 +1,5 @@
 import Link from "next/link";
+import {JourneyDashboard} from "@/components/website-journey/journey-dashboard";
 import { websiteOrderAccess, loadWebsiteOrders } from "@/lib/website-orders/server";
 import { nextFollowUp, orderStatuses, parseOrderFilter, parseOrderPage, safeOrderAdminLink } from "@/lib/website-orders/model";
 
@@ -25,6 +26,7 @@ export default async function WebsiteOrdersPage({searchParams}:{searchParams:Pro
     <h2 className="text-xl font-semibold">Website Orders</h2><p className="mt-2 text-sm text-muted-foreground">You do not have Website Orders access. Ask your account administrator to grant it.</p>
   </section>;
   const params = await searchParams;
+  if(params.journey==="1"&&access.canOpenAdmin)return <JourneyDashboard/>;
   const status = parseOrderFilter(params.status);
   const page = parseOrderPage(params.page);
   let result: Awaited<ReturnType<typeof loadWebsiteOrders>>;
@@ -38,7 +40,7 @@ export default async function WebsiteOrdersPage({searchParams}:{searchParams:Pro
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div><h2 className="text-2xl font-semibold">Website order follow-up</h2>
         <p className="mt-1 text-sm text-muted-foreground">Live read-only WooCommerce orders · No messages sent automatically</p></div>
-      <a href={orderLink(status,page)} className={button}>Refresh orders</a>
+      <div className="flex gap-2">{access.canOpenAdmin&&<Link href="/website-orders?journey=1" className={button}>Journey automation</Link>}<a href={orderLink(status,page)} className={button}>Refresh orders</a></div>
     </div>
     <nav aria-label="Order status filter" className="flex flex-wrap gap-2">
       {orderStatuses.map(s=><Link key={s} prefetch={false} href={orderLink(s,1)} aria-current={status===s?"page":undefined}
