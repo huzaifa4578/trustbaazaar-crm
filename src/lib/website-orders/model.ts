@@ -74,7 +74,52 @@ export function nextFollowUp(order: Pick<WebsiteOrder,"status"|"paid"|"cod"|"tra
 export function toOrderOnlyPage(result: OrderPage) {
   return {
     page:result.page,total:result.total,totalPages:result.totalPages,
-    orders:result.orders.map(({number,status,createdAt,name,total,currency,paid,cod,courier,tracking})=>
-      ({number,status,createdAt,name,total,currency,paid,cod,courier,tracking})),
+    orders:result.orders.map(({id,number,status,createdAt,name,total,currency,paid,cod,courier,tracking})=>
+      ({id,number,status,createdAt,name,total,currency,paid,cod,courier,tracking})),
   };
+}
+
+
+const addressKeys = ["first_name","last_name","address_1","address_2","city","state","postcode","country"] as const;
+export type OrderAddress = Record<(typeof addressKeys)[number],string>;
+export type OrderDetail = Pick<WebsiteOrder,"id"|"number"|"status"|"createdAt"|"name"|"phone"|"total"|"currency"|"paid"|"cod"|"whatsappConsent"|"courier"|"tracking"> & {
+  paymentMethod:string; shippingTotal:string; address:OrderAddress;
+  items:{name:string;quantity:number;total:string;options:string[]}[]; itemCount:number;
+};
+export function parseOrderId(value:unknown):number|null {
+  if(typeof value!=="string"||!/^\d{1,16}$/.test(value))return null;
+  const id=Number(value);
+  return Number.isSafeInteger(id)&&id>0?id:null;
+}
+const isMoney=(x:unknown):x is string=>typeof x==="string"&&x.length<=64&&/^-?\d+(?:\.\d+)?$/.test(x);
+const isText=(x:unknown):x is string=>typeof x==="string"&&x.length<=2048;
+export function decodeOrderDetail(value:unknown, requestedId:number):OrderDetail {
+  if(!isRecord(value)||value.id!==requestedId||
+    !["number","status","createdAt","name","phone","currency","paymentMethod","courier","tracking"].every(k=>isText(value[k]))||
+    !["paid","cod","whatsappConsent"].every(k=>typeof value[k]==="boolean")||
+    !isMoney(value.total)||!isMoney(value.shippingTotal)||
+    !/^[A-Z]{3}$/.test(value.currency as string)||
+    (value.phone!==""&&!/^\+[1-9]\d{7,14}$/.test(value.phone as string))||
+    !isRecord(value.address)||!addressKeys.every(k=>isText((value.address as Record<string,unknown>)[k]))||
+    !Array.isArray(value.items)||value.items.length>200||
+    !Number.isSafeInteger(value.itemCount)||(value.itemCount as number)<value.items.length) {
+      throw new Error("Invalid order details");
+  }
+  const items=value.items.map(item=>{
+    if(!isRecord(item)||!isText(item.name)||!Number.isSafeInteger(item.quantity)||(item.quantity as number)<0||
+      !isMoney(item.total)||!Array.isArray(item.options)||item.options.length>8||!item.options.every(isText))throw new Error("Invalid order item");
+    return {name:item.name,quantity:item.quantity as number,total:item.total,options:item.options as string[]};
+  });
+  const address=Object.fromEntries(addressKeys.map(k=>[k,(value.address as Record<string,unknown>)[k]])) as OrderAddress;
+  // Never retain raw WooCommerce objects, admin links, payment credentials,
+  // internal notes, contact IDs, or arbitrary metadata.
+  return {id:requestedId,number:value.number as string,status:value.status as string,createdAt:value.createdAt as string,
+    name:value.name as string,phone:value.phone as string,total:value.total as string,currency:value.currency as string,
+    paid:value.paid as boolean,cod:value.cod as boolean,whatsappConsent:value.whatsappConsent as boolean,
+    courier:value.courier as string,tracking:value.tracking as string,paymentMethod:value.paymentMethod as string,
+    shippingTotal:value.shippingTotal as string,address,items,itemCount:value.itemCount as number};
+}
+export function orderContactLinks(phone:string, whatsappConsent:boolean) {
+  if(!/^\+[1-9]\d{7,14}$/.test(phone))return {call:null,whatsapp:null};
+  return {call:"tel:"+phone,whatsapp:whatsappConsent?"https://wa.me/"+phone.slice(1):null};
 }

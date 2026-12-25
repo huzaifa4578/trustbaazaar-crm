@@ -6,6 +6,7 @@ describe("Order-only response",()=>{
       phone:"+919999999999",total:"50",currency:"INR",paid:true,cod:false,whatsappConsent:true,
       courier:"Test",tracking:"ABC",adminUrl:"https://trustbaazaar.in/wp-admin/admin.php"};
     const result=toOrderOnlyPage({orders:[order],page:1,total:1,totalPages:1});
-    expect(Object.keys(result.orders[0]).sort()).toEqual(["number","status","createdAt","name","total","currency","paid","cod","courier","tracking"].sort());
+    expect(Object.keys(result.orders[0]).sort()).toEqual(["id","number","status","createdAt","name","total","currency","paid","cod","courier","tracking"].sort());
   });
 });
+
