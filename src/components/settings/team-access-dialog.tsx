@@ -53,7 +53,7 @@ export function AddTeamMemberDialog({open,onOpenChange,onCreated}:{open:boolean;
   return <Dialog open={open} onOpenChange={close}>
     <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
       <DialogHeader><DialogTitle>{issued?"Member created":"Add team member"}</DialogTitle>
-        <DialogDescription>{issued?"Share these credentials privately with this member. They can change their password in Login & security.":"Create a private CRM login and add it directly to your workspace. Signup remains disabled."}</DialogDescription>
+        <DialogDescription>{issued?"Share these credentials privately with this member. They can change their password in Login & security.":"Create a regular CRM login with broader access. For orders only, use Add order-only member instead. Signup remains disabled."}</DialogDescription>
       </DialogHeader>
       {issued?<div className="space-y-3">
         <label className="block text-sm">Login email<Input readOnly value={issued.email}/></label>
@@ -110,3 +110,4 @@ export function EditTeamAccessDialog({member,onClose}:{member:{user_id:string;fu
     </DialogContent>
   </Dialog>;
 }
+

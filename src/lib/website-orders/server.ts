@@ -1,13 +1,15 @@
 import { createClient } from "@/lib/supabase/server";
 import { accessForAccount } from "@/lib/auth/team-access";
+import { hasOrderOnlyTag } from "@/lib/auth/order-only";
+import { orderViewerAccess } from "@/lib/auth/order-only-server";
 import { latestMembership, teamAdminClient } from "@/lib/auth/team-access-server";
-import { decodeOrderPage, type OrderFilter } from "./model";
+import { decodeOrderPage, toOrderOnlyPage, type OrderFilter } from "./model";
 
 export async function websiteOrderAccess() {
   const supabase = await createClient();
   const { data: { user }, error: userError } = await supabase.auth.getUser();
   const ownerEmail = process.env.TBCRM_WOO_OWNER_EMAIL?.trim().toLowerCase();
-  if (userError || !user || !ownerEmail || !user.email_confirmed_at) return null;
+  if (userError || !user || !ownerEmail || !user.email_confirmed_at || hasOrderOnlyTag(user.app_metadata)) return null;
   const { data: profile, error: profileError } = await supabase.from("profiles")
     .select("account_id,account_role").eq("user_id",user.id).maybeSingle();
   if (profileError || !profile?.account_id) return null;
@@ -32,7 +34,7 @@ export async function websiteOrderAccess() {
   return { supabase, accountId: account.id as string, canOpenAdmin: role==="owner"||role==="admin" };
 }
 
-export async function loadWebsiteOrders(access: NonNullable<Awaited<ReturnType<typeof websiteOrderAccess>>>, filter: OrderFilter, page: number) {
+async function readWebsiteOrderPage(filter:OrderFilter,page:number) {
   const token = process.env.TBCRM_WOO_FOLLOWUP_TOKEN ?? "";
   if (!/^[a-f0-9]{64}$/.test(token)) throw new Error("Connection unavailable");
   const url = new URL("https://trustbaazaar.in/wp-json/tbcrm-followup/v1/orders");
@@ -41,7 +43,20 @@ export async function loadWebsiteOrders(access: NonNullable<Awaited<ReturnType<t
   const response = await fetch(url, { headers: { "X-TBCRM-Order-Key":token, "Accept":"application/json" },
     cache:"no-store", redirect:"error", signal:AbortSignal.timeout(12000) });
   if (!response.ok) throw new Error("Connection unavailable");
-  const result = decodeOrderPage(await response.json());
+  return decodeOrderPage(await response.json());
+}
+
+export async function loadOrderOnlyPage(filter:OrderFilter,page:number) {
+  // Access is checked on every fetch, before the private WordPress key is used.
+  if(!await orderViewerAccess()) return null;
+  const result = await readWebsiteOrderPage(filter,page);
+  // Explicit allowlist: no phone, chat/contact IDs, consent, Woo admin link,
+  // or complete raw order payload is passed to the restricted page.
+  return toOrderOnlyPage(result);
+}
+
+export async function loadWebsiteOrders(access: NonNullable<Awaited<ReturnType<typeof websiteOrderAccess>>>, filter: OrderFilter, page:number) {
+  const result=await readWebsiteOrderPage(filter,page);
   // Exact canonical phone match, account-scoped. Never guess a recipient.
   const phones = [...new Set(result.orders.flatMap(o => o.phone ? [o.phone.slice(1)] : []))];
   const byPhone = new Map<string,string>();
@@ -65,4 +80,5 @@ export async function loadWebsiteOrders(access: NonNullable<Awaited<ReturnType<t
       contactExists:!!contactId};
   })};
 }
+
 

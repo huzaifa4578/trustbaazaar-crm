@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { hasOrderOnlyTag, orderOnlyRoute } from '@/lib/auth/order-only'
 
 export async function middleware(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl
@@ -71,6 +72,20 @@ export async function middleware(request: NextRequest) {
     return response
   }
 
+  // Order-only identities must never load the normal CRM shell, API or
+  // invitation flow. Even inactive or malformed grants stay restricted.
+  if (user && hasOrderOnlyTag(user.app_metadata)) {
+    const result = orderOnlyRoute(pathname, request.method)
+    if (result === 'allow') return supabaseResponse
+    if (result === 'deny') return withRefreshedCookies(
+      NextResponse.json({ error: 'Order-only access' }, { status: 403 })
+    )
+    const url = request.nextUrl.clone()
+    url.pathname = '/order-viewer'
+    url.search = ''
+    return withRefreshedCookies(NextResponse.redirect(url))
+  }
+
   // Auth pages - redirect to dashboard if already logged in.
   // Exception: when an invite token is in the query string we
   // send the already-signed-in user to /join/<token> instead so
@@ -101,7 +116,7 @@ export async function middleware(request: NextRequest) {
   // Protected pages - redirect to login if not authenticated
   // Every top-level route under src/app/(dashboard)/ belongs here —
   // middleware.test.ts reads that directory and fails on a missing one.
-  const protectedPaths = ['/dashboard', '/inbox', '/contacts', '/pipelines', '/website-orders', '/broadcasts', '/automations', '/flows', '/agents', '/notifications', '/settings']
+  const protectedPaths = ['/dashboard', '/inbox', '/contacts', '/pipelines', '/website-orders', '/order-viewer', '/broadcasts', '/automations', '/flows', '/agents', '/notifications', '/settings']
   if (!user && protectedPaths.some(path => request.nextUrl.pathname.startsWith(path))) {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
@@ -124,3 +139,4 @@ export const config = {
     '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 }
+

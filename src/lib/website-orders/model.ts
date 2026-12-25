@@ -68,3 +68,13 @@ export function nextFollowUp(order: Pick<WebsiteOrder,"status"|"paid"|"cod"|"tra
   if (order.status === "processing") return order.tracking ? "Check courier tracking" : "Verify order and dispatch";
   return "Review current order status";
 }
+
+
+// Only these fields may cross the standalone order-only portal boundary.
+export function toOrderOnlyPage(result: OrderPage) {
+  return {
+    page:result.page,total:result.total,totalPages:result.totalPages,
+    orders:result.orders.map(({number,status,createdAt,name,total,currency,paid,cod,courier,tracking})=>
+      ({number,status,createdAt,name,total,currency,paid,cod,courier,tracking})),
+  };
+}

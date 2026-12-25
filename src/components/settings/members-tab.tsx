@@ -74,6 +74,7 @@ import {
 } from '@/components/presence/presence-dot';
 import { InviteMemberDialog } from './invite-member-dialog';
 import { AddTeamMemberDialog, EditTeamAccessDialog } from './team-access-dialog';
+import { OrderViewerManager, ConvertOrderOnlyDialog } from './order-viewer-manager';
 import { LeaveAccountCard } from './leave-account-card';
 import { SettingsPanelHead } from './settings-panel-head';
 import { ROLE_META } from './role-meta';
@@ -139,6 +140,8 @@ export function MembersTab() {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [accessMember, setAccessMember] = useState<Member | null>(null);
+  const [convertMember, setConvertMember] = useState<Member | null>(null);
+  const [orderViewerRefresh, setOrderViewerRefresh] = useState(0);
   const [removingMember, setRemovingMember] = useState<Member | null>(null);
   const [pendingMemberAction, setPendingMemberAction] = useState<string | null>(
     null,
@@ -327,8 +330,9 @@ export function MembersTab() {
 
       <RequireRole min="admin"><div className="rounded-lg border border-border bg-card p-4 text-sm">
         <p className="font-medium">Team access</p>
-        <p className="mt-1 text-muted-foreground">Create private logins for support, order follow-up, and product inquiries. Choose a CRM role and grant Website Orders separately. Department labels do not isolate customer data; use Viewer for read-only access.</p>
+        <p className="mt-1 text-muted-foreground">Regular team members have broader CRM access. To give a member strictly read-only website orders access with no other business data, use Order-only members below.</p>
       </div></RequireRole>
+      <RequireRole min="admin"><OrderViewerManager refreshKey={orderViewerRefresh}/></RequireRole>
       {/* Roster */}
       <Card>
         <CardContent className="p-0">
@@ -456,7 +460,10 @@ export function MembersTab() {
                     )}
 
                     {canManageMembers && !isOwnerRow && !isSelf && (
-                      <Button size="sm" variant="outline" onClick={() => setAccessMember(member)} disabled={isBusy}>Access</Button>
+                      <div className="flex flex-wrap gap-2">
+                        <Button size="sm" variant="outline" onClick={() => setAccessMember(member)} disabled={isBusy}>Access</Button>
+                        {(member.role === "agent" || member.role === "viewer") && <Button size="sm" variant="outline" onClick={() => setConvertMember(member)} disabled={isBusy}>Order-only</Button>}
+                      </div>
                     )}
                     {/* Remove. Admin+ only; never on the owner row;
                         never on yourself. Pre-polish styling was
@@ -573,6 +580,8 @@ export function MembersTab() {
 
       <LeaveAccountCard memberCount={members.length} />
 
+      {convertMember && <ConvertOrderOnlyDialog member={convertMember} onClose={() => setConvertMember(null)}
+        onDone={() => {void loadEverything();setOrderViewerRefresh(v=>v+1);}}/>}
       <AddTeamMemberDialog open={addOpen} onOpenChange={setAddOpen} onCreated={loadEverything} />
       {accessMember && <EditTeamAccessDialog key={accessMember.user_id} member={accessMember} onClose={() => setAccessMember(null)} />}
       <InviteMemberDialog
@@ -628,4 +637,5 @@ export function MembersTab() {
     </section>
   );
 }
+
 

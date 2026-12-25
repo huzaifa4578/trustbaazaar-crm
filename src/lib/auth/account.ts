@@ -29,6 +29,7 @@ import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { createClient } from "@/lib/supabase/server";
+import { hasOrderOnlyTag } from "./order-only";
 import { hasMinRole, isAccountRole, type AccountRole } from "./roles";
 import { getT } from "@/lib/i18n/translate";
 
@@ -116,6 +117,7 @@ export async function getCurrentAccount(): Promise<AccountContext> {
   if (userErr || !user) {
     throw new UnauthorizedError();
   }
+  if (hasOrderOnlyTag(user.app_metadata)) throw new ForbiddenError("Order-only account");
 
   const { data, error } = await supabase
     .from("profiles")
@@ -191,3 +193,4 @@ export async function requireRole(min: AccountRole): Promise<AccountContext> {
   }
   return ctx;
 }
+
