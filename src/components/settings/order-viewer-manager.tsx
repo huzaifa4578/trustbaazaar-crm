@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog,DialogContent,DialogDescription,DialogFooter,DialogHeader,DialogTitle } from "@/components/ui/dialog";
-type Viewer={userId:string;name:string;email:string;active:boolean;isolated:boolean};
+type Viewer={userId:string;name:string;email:string;active:boolean;isolated:boolean;chatEnabled:boolean};
 export function OrderViewerManager({refreshKey}:{refreshKey:number}) {
   const [viewers,setViewers]=useState<Viewer[]>([]);
   const [error,setError]=useState("");
@@ -42,22 +42,22 @@ export function OrderViewerManager({refreshKey}:{refreshKey:number}) {
     }catch{toast.error("Network error. Check the member list before retrying.");}
     finally{setBusy(false);}
   }
-  async function setAccess(viewer:Viewer){
+  async function setAccess(viewer:Viewer,chat=false){
     if(working)return;
     setWorking(viewer.userId);
     try{
       const res=await fetch("/api/account/order-viewers",{method:"PATCH",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({userId:viewer.userId,active:!viewer.active})});
+        body:JSON.stringify({userId:viewer.userId,...(chat?{chatEnabled:!viewer.chatEnabled}:{active:!viewer.active})})});
       const data=await res.json();
       if(!res.ok){toast.error(data.error||"Unable to update access.");return;}
-      toast.success(viewer.active?"Order access suspended.":"Order access enabled.");void load();
+      toast.success(chat?(viewer.chatEnabled?"Chat disabled.":"Chat enabled."):(viewer.active?"Order access suspended.":"Order access enabled."));void load();
     }catch{toast.error("Network error.");}
     finally{setWorking(null);}
   }
   return <section className="rounded-xl border border-border bg-card p-4 space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h3 className="font-semibold">Order-only members</h3>
-        <p className="mt-1 text-sm text-muted-foreground">Private website order details and manual customer follow-up. No order edits, broader CRM data, products management or WordPress admin.</p></div>
+        <p className="mt-1 text-sm text-muted-foreground">Private website order details and customer follow-up. Enable shared WhatsApp chat for each trusted member. No order edits, broader CRM data, products management or WordPress admin.</p></div>
       <div className="flex flex-wrap gap-2"><Link href="/order-viewer?preview=1" className="inline-flex items-center justify-center rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-muted" prefetch={false}>Preview member portal</Link><Button onClick={()=>setOpen(true)} disabled={loading||!!error}>Add order-only member</Button></div>
     </div>
     {loading?<p className="text-sm text-muted-foreground">Loading…</p>:
@@ -66,8 +66,8 @@ export function OrderViewerManager({refreshKey}:{refreshKey:number}) {
       <ul className="divide-y divide-border">
         {viewers.map(v=><li key={v.userId} className="flex flex-wrap items-center justify-between gap-3 py-3">
           <div className="min-w-0"><p className="font-medium break-words">{v.name}</p><p className="text-xs text-muted-foreground break-all">{v.email}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{v.isolated?(v.active?"Active · Orders only":"Suspended"):"Isolation not verified · Access blocked"}</p></div>
-          <Button size="sm" variant="outline" onClick={()=>void setAccess(v)} disabled={working!==null||(!v.isolated&&!v.active)}>{v.active?"Suspend access":"Enable access"}</Button>
+            <p className="mt-1 text-xs text-muted-foreground">{v.isolated?(v.active?(v.chatEnabled?"Active · Orders + customer chat":"Active · Orders only"):"Suspended"):"Isolation not verified · Access blocked"}</p></div>
+          <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={()=>void setAccess(v,true)} disabled={working!==null||!v.active||!v.isolated}>{v.chatEnabled?"Disable customer chat":"Enable customer chat"}</Button><Button size="sm" variant="outline" onClick={()=>void setAccess(v)} disabled={working!==null||(!v.isolated&&!v.active)}>{v.active?"Suspend access":"Enable access"}</Button></div>
         </li>)}
       </ul>}
     <Dialog open={open} onOpenChange={close}>

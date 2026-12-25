@@ -57,6 +57,7 @@ export async function orderViewerAccess() {
     const admin=teamAdminClient();
     if(!await configuredOrderWorkspace(admin,grant.accountId) ||
       !await isOrderViewerIsolated(admin,user.id,grant.accountId)) return null;
-    return {userId:user.id};
+    return {userId:user.id,accountId:grant.accountId,chatEnabled:grant.chatEnabled};
   } catch {return null;}
 }
+
