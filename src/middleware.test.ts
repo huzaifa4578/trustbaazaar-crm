@@ -10,7 +10,7 @@ import { NextRequest } from "next/server";
 //                      i.e. the freshly *rotated* auth token. The whole point
 //                      of the test is that these must survive onto whatever
 //                      response the middleware returns — including redirects.
-let mockUser: { id: string } | null = null;
+let mockUser: { id: string; app_metadata?: Record<string,unknown> } | null = null;
 let refreshedCookies: Array<{
   name: string;
   value: string;
@@ -154,5 +154,30 @@ describe("middleware — every dashboard route requires a session", () => {
 
     expect(res.status).toBe(307);
     expect(new URL(res.headers.get("location")!).pathname).toBe("/login");
+  });
+});
+
+
+
+describe("middleware — isolated order viewers", () => {
+  const orderUser={id:"order-member",app_metadata:{tbcrm_order_only:{accountId:"business",active:true}}};
+  it("requires authentication for the standalone order portal", async()=>{
+    const res=await middleware(new NextRequest("https://app.test/order-viewer"));
+    expect(res.headers.get("location")).toBe("https://app.test/login");
+  });
+  it("redirects an order-only login straight to the portal, including inactive grants", async()=>{
+    mockUser=orderUser;
+    const res=await middleware(new NextRequest("https://app.test/dashboard"));
+    expect(res.headers.get("location")).toBe("https://app.test/order-viewer");
+    mockUser={...orderUser,app_metadata:{tbcrm_order_only:{accountId:"business",active:false}}};
+    const inactive=await middleware(new NextRequest("https://app.test/inbox"));
+    expect(inactive.headers.get("location")).toBe("https://app.test/order-viewer");
+  });
+  it("blocks CRM API access and does not redirect away from the portal",async()=>{
+    mockUser=orderUser;
+    const api=await middleware(new NextRequest("https://app.test/api/account/members"));
+    expect(api.status).toBe(403);
+    const portal=await middleware(new NextRequest("https://app.test/order-viewer"));
+    expect(portal.headers.get("location")).toBeNull();
   });
 });
