@@ -1,9 +1,9 @@
 import { createClient } from "@/lib/supabase/server";
 import { accessForAccount } from "@/lib/auth/team-access";
 import { hasOrderOnlyTag } from "@/lib/auth/order-only";
-import { orderViewerAccess } from "@/lib/auth/order-only-server";
+import { orderViewerAccess, requireOrderViewerManager } from "@/lib/auth/order-only-server";
 import { latestMembership, teamAdminClient } from "@/lib/auth/team-access-server";
-import { decodeOrderPage, toOrderOnlyPage, type OrderFilter } from "./model";
+import { decodeOrderPage, decodeOrderDetail, toOrderOnlyPage, type OrderFilter } from "./model";
 
 export async function websiteOrderAccess() {
   const supabase = await createClient();
@@ -46,13 +46,31 @@ async function readWebsiteOrderPage(filter:OrderFilter,page:number) {
   return decodeOrderPage(await response.json());
 }
 
-export async function loadOrderOnlyPage(filter:OrderFilter,page:number) {
-  // Access is checked on every fetch, before the private WordPress key is used.
-  if(!await orderViewerAccess()) return null;
-  const result = await readWebsiteOrderPage(filter,page);
-  // Explicit allowlist: no phone, chat/contact IDs, consent, Woo admin link,
-  // or complete raw order payload is passed to the restricted page.
-  return toOrderOnlyPage(result);
+async function orderPortalAccess(previewRequested:boolean) {
+  if(await orderViewerAccess())return "member" as const;
+  if(!previewRequested)return null;
+  try { await requireOrderViewerManager();return "preview" as const; }
+  catch{return null;}
+}
+
+export async function loadOrderOnlyPage(filter:OrderFilter,page:number,previewRequested=false) {
+  // Revalidate access before using the private WordPress connection.
+  const access=await orderPortalAccess(previewRequested);
+  if(!access)return null;
+  return {...toOrderOnlyPage(await readWebsiteOrderPage(filter,page)),adminPreview:access==="preview"};
+}
+
+export async function loadOrderOnlyDetail(id:number,previewRequested=false) {
+  const access=await orderPortalAccess(previewRequested);
+  if(!access)return null;
+  if(!Number.isSafeInteger(id)||id<1)throw new Error("Invalid order");
+  const token=process.env.TBCRM_WOO_FOLLOWUP_TOKEN??"";
+  if(!/^[a-f0-9]{64}$/.test(token))throw new Error("Connection unavailable");
+  const url=new URL("https://trustbaazaar.in/wp-json/tbcrm-followup/v1/orders/"+String(id));
+  const response=await fetch(url,{headers:{"X-TBCRM-Order-Key":token,"Accept":"application/json"},
+    cache:"no-store",redirect:"error",signal:AbortSignal.timeout(12000)});
+  if(!response.ok)throw new Error("Order details unavailable");
+  return {detail:decodeOrderDetail(await response.json(),id),adminPreview:access==="preview"};
 }
 
 export async function loadWebsiteOrders(access: NonNullable<Awaited<ReturnType<typeof websiteOrderAccess>>>, filter: OrderFilter, page:number) {
@@ -80,5 +98,6 @@ export async function loadWebsiteOrders(access: NonNullable<Awaited<ReturnType<t
       contactExists:!!contactId};
   })};
 }
+
 
 

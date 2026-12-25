@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -56,8 +57,8 @@ export function OrderViewerManager({refreshKey}:{refreshKey:number}) {
   return <section className="rounded-xl border border-border bg-card p-4 space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h3 className="font-semibold">Order-only members</h3>
-        <p className="mt-1 text-sm text-muted-foreground">Private read-only website orders login. No access to CRM chats, contacts, products, settings or WordPress admin.</p></div>
-      <Button onClick={()=>setOpen(true)} disabled={loading||!!error}>Add order-only member</Button>
+        <p className="mt-1 text-sm text-muted-foreground">Private website order details and manual customer follow-up. No order edits, broader CRM data, products management or WordPress admin.</p></div>
+      <div className="flex flex-wrap gap-2"><Link href="/order-viewer?preview=1" className="inline-flex items-center justify-center rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-muted" prefetch={false}>Preview member portal</Link><Button onClick={()=>setOpen(true)} disabled={loading||!!error}>Add order-only member</Button></div>
     </div>
     {loading?<p className="text-sm text-muted-foreground">Loading…</p>:
       error?<div className="flex flex-wrap items-center gap-3"><p className="text-sm text-destructive">{error}</p><Button size="sm" variant="outline" onClick={()=>void load()}>Retry</Button></div>:
@@ -72,7 +73,7 @@ export function OrderViewerManager({refreshKey}:{refreshKey:number}) {
     <Dialog open={open} onOpenChange={close}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader><DialogTitle>{issued?"Private order login created":"Add order-only member"}</DialogTitle>
-          <DialogDescription>{issued?"Share the temporary password privately with the member. They can change it in their portal.":"This login stays outside the main CRM and can only read orders. No other business access is granted."}</DialogDescription></DialogHeader>
+          <DialogDescription>{issued?"Share the temporary password privately with the member. They can change it in their portal.":"This login stays outside the main CRM and can only view order details and contact order customers manually. No other business access is granted."}</DialogDescription></DialogHeader>
         {issued?<div className="space-y-3">
           <label className="block text-sm">Email<Input readOnly value={issued.email}/></label>
           <label className="block text-sm">Temporary password — shown only once<Input readOnly value={issued.password}/></label>
@@ -112,3 +113,4 @@ export function ConvertOrderOnlyDialog({member,onClose,onDone}:{member:{user_id:
     </DialogContent>
   </Dialog>;
 }
+
