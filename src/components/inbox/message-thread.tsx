@@ -1,5 +1,6 @@
 "use client";
 
+import { IsolatedSupportAssignment } from "./isolated-support-assignment";
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -1124,6 +1125,7 @@ export function MessageThread({
             </DropdownMenuContent>
           </DropdownMenu>
 
+          <IsolatedSupportAssignment key={conversation.id} conversationId={conversation.id}/>
           {/* Assign dropdown */}
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -1324,3 +1326,4 @@ export function MessageThread({
     </div>
   );
 }
+

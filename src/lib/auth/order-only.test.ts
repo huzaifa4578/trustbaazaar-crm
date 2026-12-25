@@ -20,6 +20,9 @@ describe("isolated order viewer policy",()=>{
     expect(orderOnlyRoute("/order-viewer","POST")).toBe("deny");
     expect(orderOnlyRoute("/api/order-chat","GET")).toBe("allow");
     expect(orderOnlyRoute("/api/order-chat","POST")).toBe("allow");
+    expect(orderOnlyRoute("/api/assigned-support","GET")).toBe("allow");
+    expect(orderOnlyRoute("/api/assigned-support","POST")).toBe("allow");
+    expect(orderOnlyRoute("/api/website-automation/monitor","GET")).toBe("deny");
     expect(orderOnlyRoute("/api/order-chat","DELETE")).toBe("deny");
     expect(orderOnlyRoute("/api/order-chat/other","GET")).toBe("deny");
     expect(orderOnlyGrant({tbcrm_order_only:{accountId:"workspace",active:true,chatEnabled:true}})?.chatEnabled).toBe(true);
@@ -29,4 +32,5 @@ describe("isolated order viewer policy",()=>{
       expect(orderOnlyRoute(path,"GET")).toBe("deny");
   });
 });
+
 
