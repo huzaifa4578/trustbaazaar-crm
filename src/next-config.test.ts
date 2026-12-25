@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { getPathMatch } from "next/dist/shared/lib/router/utils/path-match";
-import nextConfig from "../next.config";
+import { getNextHeaders } from "./lib/next-config-headers";
 
 async function cacheControlFor(pathname: string) {
-  const rules = (await nextConfig.headers?.()) ?? [];
+  const rules = await getNextHeaders();
   const values = rules
     .filter((rule) => getPathMatch(rule.source, { strict: true })(pathname))
     .flatMap((rule) => rule.headers)
@@ -13,7 +13,7 @@ async function cacheControlFor(pathname: string) {
 }
 
 describe("next.config Cache-Control", () => {
-  it.each(["/", "/login", "/signup", "/dashboard", "/inbox/123", "/settings/team", "/join/abc"])(
+  it.each(["/", "/login", "/signup", "/dashboard", "/inbox/123", "/settings/team", "/join/abc", "/crm-install.webmanifest", "/crm-sw.js"])(
     "keeps %s out of shared caches",
     async (pathname) => {
       const value = await cacheControlFor(pathname);
