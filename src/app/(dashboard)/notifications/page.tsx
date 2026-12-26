@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useLocale, useTranslations } from "next-intl";
 import { getDateLocale } from "@/i18n/date-locale";
+import { DeviceNotifications, RecentCrmActivity } from "@/components/notifications/device-notifications";
 import { notificationText } from "@/lib/notifications/notification-text";
 
 // Icon per notification type. Only one type exists today
@@ -217,6 +218,9 @@ export default function NotificationsPage() {
         </Button>
       </div>
 
+      <DeviceNotifications />
+      <RecentCrmActivity />
+      <h2 className="text-sm font-semibold">Conversation assignments</h2>
       {notifications.length === 0 ? (
         <div className="flex h-48 flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/40">
           <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">

@@ -1,0 +1,11 @@
+# Trustbaazaar CRM device notifications
+- Open Notifications (header bell), or Device notifications in the restricted member portal.
+- Tap Enable notifications on each device; the browser/mobile OS permission is required. Send test performs a real Web Push delivery to this device only.
+- For iOS/iPadOS 16.4+, first add the HTTPS site to the Home Screen via Safari and launch the installed PWA.
+- Existing signed WordPress scheduler checks for new WhatsApp inbound messages, order lifecycle activity, inquiries and assignments about every five minutes when WP-Cron is running. This is not instant delivery and does not replace the WhatsApp messaging workflows. Browser/OS delivery settings and network availability apply.
+- Admin/owner sees the configured website workspace; ordinary agents get their assigned chats and assignment alerts; isolated order members get only permitted order activity and assigned-chat updates. No customer details or message text are included in lock-screen payloads.
+- Private Supabase Storage bucket tbcrm-notify-devices-v1 is provisioned on the first explicit enrollment. Subscriptions and cursors are encrypted with the existing encryption keyring; no public bucket or customer-data cache, no paid push provider. A purpose-derived VAPID key stays server-side. If the website connector credential is rotated, users need to turn notifications off and re-enable.
+- Explicit sign-out unsubscribes that device. Disable notifications is device-specific. Enrollment expires after 90 days; re-enable after expiration. Push providers may revoke endpoints sooner.
+- The recent activity panel is a summary, not a durable per-event read history; journey activity uses the latest 100 website events. The existing notification page keeps its assignment history and unread count.
+- Android Chromium, Firefox, Safari/Home Screen Web Push endpoints are explicitly allowlisted. Unsupported endpoints fail closed.
+- No notification permission is requested automatically; actual physical-device test remains required.

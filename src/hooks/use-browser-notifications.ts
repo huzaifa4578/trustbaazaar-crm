@@ -1,21 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import {activeDevicePush} from "@/lib/notifications/device-client";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
 import type { Message } from "@/types";
 import {
-  DEFAULT_NOTIFICATION_LABELS,
-  buildNotificationContent,
   conversationHref,
   getNotificationPermission,
-  pickContactDisplayName,
   readBrowserNotifyPref,
   shouldNotifyForMessage,
   subscribeBrowserNotifyPref,
   viewedConversationFromLocation,
-  type NotificationLabels,
 } from "@/lib/notifications/browser-notify";
 
 const serverSnapshot = () => false;
@@ -51,24 +47,6 @@ export function useBrowserNotifyPref(): boolean {
 export function useBrowserNotifications(): void {
   const enabled = useBrowserNotifyPref();
   const router = useRouter();
-  const t = useTranslations("Settings.browserNotifications.labels");
-
-  // Translated labels, read inside the async Realtime callback. Kept in
-  // a ref (assigned in an effect, not during render) so a locale change
-  // doesn't tear down and re-open the channel.
-  const labelsRef = useRef<NotificationLabels>(DEFAULT_NOTIFICATION_LABELS);
-  useEffect(() => {
-    labelsRef.current = {
-      fallbackTitle: t("fallbackTitle"),
-      image: t("image"),
-      audio: t("audio"),
-      video: t("video"),
-      document: t("document"),
-      location: t("location"),
-      template: t("template"),
-    };
-  });
-
   // Message ids already handled, for replay dedupe. Survives re-renders,
   // pruned by shouldNotifyForMessage.
   const seenRef = useRef<Map<string, number>>(new Map());
@@ -81,41 +59,23 @@ export function useBrowserNotifications(): void {
     let cancelled = false;
 
     const notify = async (msg: Message) => {
-      // One small select to put the contact's name in the title. A
-      // failure here just means the generic fallback title.
-      const { data } = await supabase
-        .from("conversations")
-        .select("contact:contacts(name, wa_username, phone)")
-        .eq("id", msg.conversation_id)
-        .maybeSingle();
-      if (cancelled) return;
-
-      const contact = (data as {
-        contact?: { name?: string | null; wa_username?: string | null; phone?: string | null } | null;
-      } | null)?.contact;
-      const { title, body } = buildNotificationContent(
-        msg,
-        pickContactDisplayName(contact),
-        labelsRef.current,
-      );
-
+      if (cancelled || activeDevicePush()) return;
+      const title = "Trustbaazaar CRM";
+      const body = "New customer message. Open CRM to reply.";
+      const href = conversationHref(msg.conversation_id);
       try {
-        const notification = new Notification(title, {
-          body,
-          // One alert per conversation: a second message from the same
-          // customer replaces the first instead of stacking.
-          tag: msg.conversation_id,
-          icon: "/icon",
-        });
-        notification.onclick = () => {
-          window.focus();
-          router.push(conversationHref(msg.conversation_id));
-          notification.close();
-        };
-      } catch (err) {
-        // Some browsers throw from the constructor (e.g. Android Chrome
-        // requires a service worker). Non-fatal.
-        console.error("[useBrowserNotifications] failed to show:", err);
+        const registration = await navigator.serviceWorker?.getRegistration("/");
+        if (cancelled || activeDevicePush()) return;
+        if (registration?.active) {
+          await registration.showNotification(title, {
+            body, tag: msg.conversation_id, icon: "/crm-pwa/icon-192.png", data: { href },
+          });
+        } else {
+          const notification = new Notification(title,{body,tag:msg.conversation_id,icon:"/crm-pwa/icon-192.png"});
+          notification.onclick = () => {window.focus();router.push(href);notification.close();};
+        }
+      } catch {
+        // Old foreground alerts are best-effort. Server push is opt-in.
       }
     };
 
@@ -127,7 +87,7 @@ export function useBrowserNotifications(): void {
         (payload) => {
           // Re-check every time: the user can revoke permission in the
           // browser without the preference flipping.
-          if (getNotificationPermission() !== "granted") return;
+          if (getNotificationPermission() !== "granted" || activeDevicePush()) return;
           const msg = payload.new as Message;
           const shouldNotify = shouldNotifyForMessage(msg, {
             documentVisible: document.visibilityState === "visible",

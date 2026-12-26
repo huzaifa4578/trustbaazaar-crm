@@ -10,6 +10,7 @@ import {
   useRef,
   type ReactNode,
 } from "react";
+import {unregisterDevicePush} from "@/lib/notifications/device-client";
 import { createClient } from "@/lib/supabase/client";
 import type { User } from "@supabase/supabase-js";
 import { DEFAULT_CURRENCY } from "@/lib/currency";
@@ -381,6 +382,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [fetchProfile]);
 
   const signOut = useCallback(async () => {
+    await unregisterDevicePush();
     const supabase = createClient();
     await supabase.auth.signOut();
     setUser(null);

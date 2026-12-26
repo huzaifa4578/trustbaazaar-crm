@@ -16,7 +16,7 @@ export function orderOnlyGrant(metadata: unknown): OrderOnlyGrant | null {
 }
 export function orderOnlyRoute(path: string, method: string): "allow" | "redirect" | "deny" {
   if (path === "/order-viewer" && (method === "GET" || method === "HEAD")) return "allow";
-  if ((path === "/api/order-chat" || path === "/api/assigned-support") && (method === "GET" || method === "POST")) return "allow";
+  if ((path === "/api/order-chat" || path === "/api/assigned-support" || path === "/api/device-notifications") && (method === "GET" || method === "POST")) return "allow";
   if (path.startsWith("/api/") || !["GET","HEAD"].includes(method)) return "deny";
   return "redirect";
 }
